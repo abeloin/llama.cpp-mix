@@ -3,6 +3,11 @@
 #include "common.cuh"
 #include "ggml-backend-impl.h"
 
+// whether a mat-vec node can use the fused MMVQ path
+// out, bias, gate_bias: fusion with several columns (RDNA3 only), see fusion.cu
+bool ggml_cuda_should_fuse_mul_mat_vec_q(const ggml_tensor * tensor, const ggml_tensor * out = nullptr,
+        const ggml_tensor * bias = nullptr, const ggml_tensor * gate_bias = nullptr);
+
 // try and fuse nodes starting at node i and return the number of nodes to skip
 int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i);
 
