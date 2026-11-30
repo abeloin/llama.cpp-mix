@@ -1893,9 +1893,15 @@ static int ggml_cuda_try_fuse_short_conv(ggml_backend_cuda_context * cuda_ctx, g
         ggml_cuda_tensors_overlap(cell, dst) || (resid && ggml_cuda_tensors_overlap(resid, cell))) {
         return 0;
     }
+    // with the recurrent states read in place (ggml-org#30139) past is the state cell itself. The kernel stays exact when
+    // one thread has the whole sequence and no rollback slot is kept: the thread loads the K - 1 past columns of its
+    // channel before it stores the new ones, and no other thread reads them. Same region, same layout only.
+    const bool one_run      = cur_in_place || Ts <= 8;
+    const bool past_is_cell = kw == 1 && one_run && past->data == cell->data &&
+        past->nb[1] == (size_t) ch_s*sizeof(float) && past->nb[2] == (size_t) seq_s*sizeof(float);
     for (const ggml_tensor * t : { cell, (const ggml_tensor *) dst }) {
         for (const ggml_tensor * src : { past, w, dyn }) {
-            if (src && ggml_cuda_tensors_overlap(t, src)) {
+            if (src && ggml_cuda_tensors_overlap(t, src) && !(t == cell && src == past && past_is_cell)) {
                 return 0;
             }
         }
