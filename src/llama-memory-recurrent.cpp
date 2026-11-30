@@ -1477,21 +1477,6 @@ ggml_tensor * llama_memory_recurrent_context::get_p_l(int32_t il) const {
     return mem->p_l[il];
 }
 
-bool llama_memory_recurrent_context::is_s_copy_identity(uint32_t n_seqs) const {
-    // the reserve graph must cover any s_copy, and rollback slots would flip the answer on most speculative steps
-    if (is_full || mem->n_rs_seq > 0) {
-        return false;
-    }
-
-    for (uint32_t i = 0; i < n_seqs; ++i) {
-        if (mem->cells[mem->head + i].src0 != (int32_t) (mem->head + i)) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 ggml_tensor * llama_memory_recurrent_context::get_spk_l(int32_t il) const {
     return mem->spk_l[il];
 }
