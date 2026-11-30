@@ -177,6 +177,19 @@
   changement de -ub seul ; une réduction DPP à ordre conservé est bit à bit
   identique). RETRAIT : au passage de la base à b12839 ou plus (b12864 prévu).
 
+- pr: MMQ J=32 sans débordement sur RDNA3 (ggml-org/llama.cpp#31751, commit
+  2dbb0382f, ravel7524 ; PR amont OUVERTE, brouillon), importée verbatim par
+  merge --no-ff de la tête de la PR (dae3c1120) sur mix/gfx1101 après accord
+  du propriétaire le 2026-11-30 ; tag mix-b12801-r5. Arbre identique octet pour
+  octet au candidat mesuré (banc-20261130-pr31751). « #pragma unroll 1 » sur la
+  boucle K des noyaux J=32 de disposition Q8_0 (Q4_0, Q5_0, Q8_0, IQ2_XXS,
+  IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS, MXFP4, Q1_0, Q2_0). Mesures (llama-mix-notes,
+  mesures/2026.md, 2026-11-30, contre r3 puis r4) : noyaux mul_mat_q débordant
+  52 -> 6 ; lots de 17 à 32 jetons +48 à +50 % (Bonsai Q2_0), +23-24 %
+  (Qwen3.8) ; pp16/pp48/pp512 inchangés ; KLD 0 bit à bit. RETRAIT : dès que la
+  PR (ou un équivalent) entre dans la base amont ; à rejouer à chaque cycle de
+  base tant qu'elle est ouverte.
+
 ## Conflits
 
 Néant en cours.
