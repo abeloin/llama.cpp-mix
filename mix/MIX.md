@@ -2,7 +2,7 @@
 
 ## Base
 
-- En cours (mix/wip-b12864) : **b12864 (2924a0e26)**, choisie par le
+- Courante : **b12864 (2924a0e26)**, choisie par le
   propriétaire le 2026-11-30 — 63 commits amont depuis b12801, dont
   ec3dac264 (#32215, DPP, déjà en couche amont : retrait par la base),
   #30139 (lecture en place des états récurrents), #33178 (API du biais FA),
@@ -10,8 +10,10 @@
   multi-backend). Essai de merge à blanc : 7 fichiers, 16 blocs en conflit.
   Décision du propriétaire (2026-11-30), avant le merge : lecture en place des
   états récurrents — l'amont #30139 l'emporte, retrait du commit rdna3
-  ee09feff8 (revert sur mix/wip-b12864). Autres conflits mécaniques.
-- Courante : **b12801 (2a335259c)**, choisie par le propriétaire le
+  ee09feff8 (revert f862b0cbb). Merge 29c3861f8 (11 blocs + 2 conflits
+  sémantiques vus au build, détail au message). Intégrée à mix/gfx1101 par
+  avance rapide après accord du propriétaire le 2026-11-30 ; tag mix-b12864-r1.
+- Précédente : **b12801 (2a335259c)**, choisie par le propriétaire le
   2026-11-27, sur mix/wip-b12801 — 78 commits amont depuis b12723, dont
   #33060 (fusions CUDA Inkling 2 : short conv, depth mix, contrôleur de
   boucle, clip L2, SiTU), #33073 (DFlash2 Inkling), #33045 (FA tile DKQ 576
@@ -198,6 +200,17 @@
   (Qwen3.8) ; pp16/pp48/pp512 inchangés ; KLD 0 bit à bit. RETRAIT : dès que la
   PR (ou un équivalent) entre dans la base amont ; à rejouer à chaque cycle de
   base tant qu'elle est ouverte.
+
+- mix: fusion short conv d'Inkling 2 avec les états récurrents lus en place
+  (602ad3579, code à nous) — depuis ggml-org#30139 (base b12864), past est lu
+  dans la cellule d'état et ggml_cuda_try_fuse_short_conv (amont #33060)
+  refusait toujours la fusion (Inkling q2-131k -8,8 % contre r5 ; amont pur
+  encore plus lent). Recouvrement accepté seulement quand un fil a toute la
+  séquence (décodage) et sans emplacements de retour arrière. Mesures
+  (llama-mix-notes, mesures/2026.md, 2026-11-30) : Inkling +3,2 à +3,7 % contre
+  r5 ; KLD 0 contre une variante copiant past (lecture en place exacte).
+  Touche le code CUDA commun : candidat à proposer à l'amont. RETRAIT : dès que
+  l'amont rétablit la fusion.
 
 ## Conflits
 
