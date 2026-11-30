@@ -212,6 +212,19 @@
   Touche le code CUDA commun : candidat à proposer à l'amont. RETRAIT : dès que
   l'amont rétablit la fusion.
 
+- pr: lot serveur MTP, trois PR amont ouvertes importées verbatim (cherry-pick
+  -x puis merge --no-ff) et intégrées à mix/gfx1101 après accord du
+  propriétaire le 2026-11-30 ; tag mix-b12864-r2 :
+  ggml-org#33379 (b29ce9b7a : échantillonneur cloné seulement quand le point
+  de reprise spéculatif sert, rng non rembobiné au clonage), #32771
+  (3a0bc0b11 : pas de jetons de brouillon gardés dans le cache après un arrêt ;
+  le déplacement de use_ckpt_tgt de la PR est déjà apporté par #33379),
+  #33373 (6842c0b61 : jetons rejoués réacceptés à temp 0). Mesures
+  (llama-mix-notes, mesures/2026.md, 2026-11-30) : tokens_cached faux sur 4
+  arrêts sur 12 en r1 avec MTP, juste avec le lot ; vitesse et acceptation MTP
+  inchangées. RETRAIT : chacune dès qu'elle (ou un équivalent) entre dans la
+  base amont ; à rejouer à chaque cycle de base tant qu'elles sont ouvertes.
+
 ## Conflits
 
 Néant en cours.
