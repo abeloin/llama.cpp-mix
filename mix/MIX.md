@@ -2,6 +2,15 @@
 
 ## Base
 
+- En cours (mix/wip-b12864) : **b12864 (2924a0e26)**, choisie par le
+  propriétaire le 2026-11-30 — 63 commits amont depuis b12801, dont
+  ec3dac264 (#32215, DPP, déjà en couche amont : retrait par la base),
+  #30139 (lecture en place des états récurrents), #33178 (API du biais FA),
+  #30370 (FA tile creuse GCN), #28898 (échelles fp8/nvfp4), #33133 (cache MoE
+  multi-backend). Essai de merge à blanc : 7 fichiers, 16 blocs en conflit.
+  Décision du propriétaire (2026-11-30), avant le merge : lecture en place des
+  états récurrents — l'amont #30139 l'emporte, retrait du commit rdna3
+  ee09feff8 (revert sur mix/wip-b12864). Autres conflits mécaniques.
 - Courante : **b12801 (2a335259c)**, choisie par le propriétaire le
   2026-11-27, sur mix/wip-b12801 — 78 commits amont depuis b12723, dont
   #33060 (fusions CUDA Inkling 2 : short conv, depth mix, contrôleur de
