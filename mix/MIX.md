@@ -164,6 +164,19 @@
   rapide que vec sur ces formes (test-backend-ops perf). RETRAIT : avec
   la couche rdna3 ci-dessus.
 
+- amont: réductions de warp HIP par DPP (ggml-org/llama.cpp#32215, commit
+  ec3dac264, première build b12839 ; auteur uvos, co-auteurs thelittlefireman,
+  Johannes Gäßler), cherry-pick -x verbatim (25c28c024) sur mix/wip-b12839,
+  mergé dans mix/gfx1101 (c8171d3f0) après accord du propriétaire le
+  2026-11-30 ; tag mix-b12801-r4. Arbre du merge identique octet pour octet
+  au candidat mesuré. Mesures (llama-mix-notes, mesures/2026.md, 2026-11-30) :
+  décodage +0,5 à +0,8 % (Qwen3.8), prefill inchangé ; 28 noyaux FA tile D=256
+  débordent davantage (q8_0/q4_0, q8_0/q5_1, q5_1/q4_0, f16) sans coût mesurable ;
+  test-backend-ops 9237/9237 ; dérive KLD 0,0005 à 0,007 = bruit d'ordre de
+  sommation (arbre de réduction inversé, voisins d'abord : même valeur qu'un
+  changement de -ub seul ; une réduction DPP à ordre conservé est bit à bit
+  identique). RETRAIT : au passage de la base à b12839 ou plus (b12864 prévu).
+
 ## Conflits
 
 Néant en cours.
