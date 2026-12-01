@@ -237,6 +237,19 @@
   pas de KLD). RETRAIT : si l'amont réutilise le stockage des points de reprise
   (ou si le propriétaire la propose et qu'elle entre dans la base).
 
+- rdna3: candidats d'échantillonnage bâtis à partir des plus grands logits quand top-k
+  suit des échantillonneurs creux (rafasmour/llama.cpp-RDNA3, PR du fork #28,
+  d3981f519 par cherry-pick -x -> f8b24e11d, verbatim : common/sampling.cpp,
+  sampling.h, test test-sampler-preselect) ; intégré après accord du propriétaire le
+  2026-12-01, tag mix-b12864-r4. Mesures (llama-mix-notes, mesures/2026.md,
+  2026-12-01, banc/gate-rdna3-pr28.sh, échantillonnage Think des profils, graine
+  fixe) : Qwen3.8 +1,4 %, Qwen3.6 MTP +4,0 %, Gemma 4 +2,5 %, Qwen3.8 MTP et Bonsai
+  neutres ; textes identiques ; Inkling (top-k 0) non concerné. Couche permanente
+  (fork figé) ; revalidation après conflit : test-sampler-preselect + rejouer
+  banc/gate-rdna3-pr28.sh (sortie identique, pas de KLD). RETRAIT : si l'amont
+  restreint les candidats de top-k de la même façon (ou si la PR proposée entre dans
+  la base).
+
 ## Conflits
 
 Néant en cours.
