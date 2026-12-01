@@ -225,6 +225,18 @@
   inchangées. RETRAIT : chacune dès qu'elle (ou un équivalent) entre dans la
   base amont ; à rejouer à chaque cycle de base tant qu'elles sont ouvertes.
 
+- rdna3: points de reprise effacés réutilisés par le serveur (rafasmour/llama.cpp-RDNA3,
+  PR du fork #35, 20e260005 par cherry-pick -x -> ba57f9ced, verbatim, 25 lignes
+  dans tools/server/server-context.cpp) ; intégré après accord du propriétaire le
+  2026-12-01, tag mix-b12864-r3. Mesures (llama-mix-notes, mesures/2026.md,
+  2026-11-30 et 2026-12-01, banc/gate-rdna3-pr35.sh) : requête en cache -21 à
+  -34 ms sur les 5 préréglages hybrides, création du point de reprise 29-45 ->
+  7-11 ms, textes gloutons identiques. #38 du même lot (masque par positions)
+  écartée : 0 à +0,7 %. Couche permanente (fork figé, jamais proposée à l'amont) ;
+  revalidation après conflit : rejouer banc/gate-rdna3-pr35.sh (sortie identique,
+  pas de KLD). RETRAIT : si l'amont réutilise le stockage des points de reprise
+  (ou si le propriétaire la propose et qu'elle entre dans la base).
+
 ## Conflits
 
 Néant en cours.
