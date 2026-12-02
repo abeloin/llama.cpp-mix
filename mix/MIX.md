@@ -2,7 +2,7 @@
 
 ## Base
 
-- Candidate : **b12927 (765002119)**, demandée par le propriétaire le
+- Courante : **b12927 (765002119)**, demandée par le propriétaire le
   2026-12-02, sur mix/wip-b12927 — 63 commits amont depuis b12864, dont
   #33373 (rejeu des points de reprise à temp 0 : déjà en couche « pr: »,
   retrait par la base), #32930 (noyau MMA FA pour l'attention sans masque sur
@@ -14,9 +14,13 @@
   merge (écart à l'étape 1 du cycle, sans effet : aucun pin rejoué). Merge
   --no-ff 11ba56388 (tag banc-20261202-b12927) : 3 fichiers, 4 blocs, détail
   au message ; build recette prod vert sans conflit sémantique. Porte de build
-  (banc/gate-b12927.sh, llama-mix-notes) en cours ; accord du propriétaire
-  avant mix/gfx1101.
-- Courante : **b12864 (2924a0e26)**, choisie par le
+  (banc/gate-b12927.sh, llama-mix-notes, 2026-12-02) [bon] : test-backend-ops
+  ROCm0 23147/23147 ; run-banc 6 préréglages neutres (±2 %), MTP et VRAM
+  inchangés ; llama-bench neutre ; encodeur vision Gemma 4 -32 % (#32930),
+  transcription gloutonne identique. Intégrée à mix/gfx1101 par avance rapide
+  après accord du propriétaire le 2026-12-02 ; tag mix-b12927-r1 (arbre de code
+  identique à 11ba56388, seul MIX.md diffère).
+- Précédente : **b12864 (2924a0e26)**, choisie par le
   propriétaire le 2026-11-30 — 63 commits amont depuis b12801, dont
   ec3dac264 (#32215, DPP, déjà en couche amont : retrait par la base),
   #30139 (lecture en place des états récurrents), #33178 (API du biais FA),
