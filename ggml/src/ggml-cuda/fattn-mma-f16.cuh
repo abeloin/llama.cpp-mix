@@ -841,7 +841,7 @@ static __device__ __forceinline__ void flash_attn_ext_f16_iter(
                     const int i = i0 + T_C_KQ::get_j(l);
                     const int j = ((threadIdx.y / np)*cols_per_warp + T_C_KQ::get_i(l)) / ncols2;
 
-                    const float mask_val = __half2float(tile_mask[j*(nbatch_fa + 8) + i]);
+                    const float mask_val = slope*__half2float(tile_mask[j*(nbatch_fa + 8) + i]);
                     KQ_C[i00/(np*T_C_KQ::J)].x[l] += mask_val;
 #if defined(AMD_WMMA_AVAILABLE)
                     mask_min = fminf(mask_min, mask_val);
@@ -2039,13 +2039,13 @@ static __global__ void flash_attn_ext_f16(
 #endif // __CUDA_ARCH__ == GGML_CUDA_CC_TURING
 
 #if defined(AMD_WMMA_AVAILABLE) && defined(RDNA3)
-    // above head size 256 only the configuration of ggml_cuda_fattn_mma_get_config_rdna3
-    if (ncols1*ncols2 < 16 || ncols2 == 1 || (DKQ > 256 && !(DKQ == 512 && DV == 512 && ncols1*ncols2 == 32))) {
+    // above head size 256 only the configuration of ggml_cuda_fattn_mma_get_config_rdna3 (2-4 Q heads per KV head)
+    if (ncols1*ncols2 < 16 || (DKQ > 256 && !(DKQ == 512 && DV == 512 && ncols1*ncols2 == 32 && ncols2 >= 2))) {
         NO_DEVICE_CODE;
         return;
     }
 #elif defined(AMD_WMMA_AVAILABLE)
-    if (ncols1*ncols2 < 16 || ncols2 == 1 || DKQ > 256) {
+    if (ncols1*ncols2 < 16 || DKQ > 256) {
         NO_DEVICE_CODE;
         return;
     }
