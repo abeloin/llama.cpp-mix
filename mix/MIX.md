@@ -2,6 +2,20 @@
 
 ## Base
 
+- Candidate : **b12927 (765002119)**, demandée par le propriétaire le
+  2026-12-02, sur mix/wip-b12927 — 63 commits amont depuis b12864, dont
+  #33373 (rejeu des points de reprise à temp 0 : déjà en couche « pr: »,
+  retrait par la base), #32930 (noyau MMA FA pour l'attention sans masque sur
+  RDNA, encodeurs vision), #32520 et #33427 (K/V par kv_rows dans le noyau FA
+  vec, conversion f16), #33187 (soft_max / sum_rows un fil par ligne courte),
+  #33140 (get_rows), #33305 (API du modèle de décision). Pas dedans : #33504
+  (fusion short conv avec past en cellule d'état, fusionnée après le tag) —
+  notre couche 602ad3579 reste jusqu'à la base suivante. Ligne écrite après le
+  merge (écart à l'étape 1 du cycle, sans effet : aucun pin rejoué). Merge
+  --no-ff 11ba56388 (tag banc-20261202-b12927) : 3 fichiers, 4 blocs, détail
+  au message ; build recette prod vert sans conflit sémantique. Porte de build
+  (banc/gate-b12927.sh, llama-mix-notes) en cours ; accord du propriétaire
+  avant mix/gfx1101.
 - Courante : **b12864 (2924a0e26)**, choisie par le
   propriétaire le 2026-11-30 — 63 commits amont depuis b12801, dont
   ec3dac264 (#32215, DPP, déjà en couche amont : retrait par la base),
@@ -224,6 +238,9 @@
   arrêts sur 12 en r1 avec MTP, juste avec le lot ; vitesse et acceptation MTP
   inchangées. RETRAIT : chacune dès qu'elle (ou un équivalent) entre dans la
   base amont ; à rejouer à chaque cycle de base tant qu'elles sont ouvertes.
+  #33373 RETIRÉE par la base b12927 (a14280f11, fusionnée le 2026-12-02 ; notre
+  import ne différait que d'une ligne de commentaire). #33379 et #32771 restent
+  (ouvertes).
 
 - rdna3: points de reprise effacés réutilisés par le serveur (rafasmour/llama.cpp-RDNA3,
   PR du fork #35, 20e260005 par cherry-pick -x -> ba57f9ced, verbatim, 25 lignes
