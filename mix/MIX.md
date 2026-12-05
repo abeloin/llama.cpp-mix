@@ -2,7 +2,18 @@
 
 ## Base
 
-- Courante : **b13000 (8b8de44c2)**, demandée par le propriétaire le
+- Courante : **b13017 (f5e106b4e)**, demandée par le propriétaire le
+  2026-12-05, sur mix/wip-b13017 (depuis mix/gfx1101 = mix-b13000-r2 + MIX.md)
+  — 17 commits amont depuis b13000, pour deux correctifs qwen4exp : #33702
+  (b13004, eh_proj du MTP en un seul matmul sur flux et jetons : surcoût du
+  prefill avec MTP réduit) et #33778 (b13005, issue #33723 : hnorm du MTP en
+  une RMS sur hc*n_embd au lieu de par flux ; profondeur 1 inchangée,
+  acceptation meilleure aux positions auto-alimentées). Aussi : #29143
+  (qwen35/qwen35moe, élagage d2t du vocabulaire du brouillon MTP), #33734
+  (rognage précoce, autres architectures), #33448 (HIP Vega20), reste hors
+  pile. Essai de merge à blanc (merge-tree) : aucun conflit. Ligne écrite
+  avant le merge ; suite (merge, build, porte) ajoutée une fois faite.
+- Précédente : **b13000 (8b8de44c2)**, demandée par le propriétaire le
   2026-12-04, sur mix/wip-b13000 — 73 commits amont depuis b12927, dont #33504
   (fusion short conv avec past en cellule d'état : remplace notre couche
   602ad3579, retrait par revert ab0b6112f avant le merge), #33507 (depth_mix
