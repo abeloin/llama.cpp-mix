@@ -311,7 +311,11 @@
   build recette prod vert. Vérification fonctionnelle (Qwen4 @fit600-cache-kv51,
   llama-mix-notes, 2026-12-05) : breakdown d'arrêt ROCm0 contexte 6449 -> 6557,
   calcul 577 -> 1135, « unaccounted » 1491 -> 824 MiB ; GET /memory et /metrics
-  donnent les mêmes octets. RETRAIT : la partie pr dès que #26130 (ou un
+  donnent les mêmes octets. Porte allégée (banc/gate-pr26130.sh, 2026-12-05,
+  décision du propriétaire : couche serveur seule) [bon] : run-banc glouton
+  Inkling / Qwen3.6 / Qwen4 neutre, MTP et textes identiques ; vision Gemma 4
+  correcte ; tests serveur test_metrics.py 23/23 (relancés sur le port 18080,
+  le 8080 étant pris par un autre service local). RETRAIT : la partie pr dès que #26130 (ou un
   équivalent) entre dans la base ; la partie mix dès que l'amont imprime le
   brouillon à l'arrêt (à proposer avec #26130, décision du propriétaire).
 
