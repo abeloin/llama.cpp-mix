@@ -315,7 +315,10 @@
   décision du propriétaire : couche serveur seule) [bon] : run-banc glouton
   Inkling / Qwen3.6 / Qwen4 neutre, MTP et textes identiques ; vision Gemma 4
   correcte ; tests serveur test_metrics.py 23/23 (relancés sur le port 18080,
-  le 8080 étant pris par un autre service local). RETRAIT : la partie pr dès que #26130 (ou un
+  le 8080 étant pris par un autre service local). Intégrée à mix/gfx1101 par
+  avance rapide (98c017e00 -> c6c2738f9) après accord du propriétaire le
+  2026-12-05 ; tag mix-b13000-r2, non déployé (prod : mix-b13000-r1).
+  RETRAIT : la partie pr dès que #26130 (ou un
   équivalent) entre dans la base ; la partie mix dès que l'amont imprime le
   brouillon à l'arrêt (à proposer avec #26130, décision du propriétaire).
 
