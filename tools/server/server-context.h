@@ -83,6 +83,10 @@ struct server_context {
     // not thread-safe, should only be used from the main thread
     llama_context * get_llama_context() const;
 
+    // print the memory breakdown of the target context, with the draft context added when there is one
+    // not thread-safe, should only be used from the main thread
+    void print_memory_breakdown() const;
+
     // get a new response reader, used by CLI application
     server_response_reader get_response_reader();
 

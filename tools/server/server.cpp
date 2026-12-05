@@ -860,10 +860,7 @@ static int server_run_instance(common_params & params, server_role & role, commo
         monitor_thread.join();
     }
 
-    auto * ll_ctx = ctx_server.get_llama_context();
-    if (ll_ctx != nullptr) {
-        common_memory_breakdown_print(ll_ctx);
-    }
+    ctx_server.print_memory_breakdown();
 
     return 0;
 }

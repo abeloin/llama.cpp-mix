@@ -1110,8 +1110,10 @@ std::vector<common_memory_breakdown_row> common_memory_breakdown_rows(const stru
 }
 
 void common_memory_breakdown_print(const struct llama_context * ctx) {
-    const std::vector<common_memory_breakdown_row> rows = common_memory_breakdown_rows(ctx);
+    common_memory_breakdown_print(common_memory_breakdown_rows(ctx));
+}
 
+void common_memory_breakdown_print(const std::vector<common_memory_breakdown_row> & rows) {
     std::vector<std::array<std::string, 9>> table_data;
     table_data.reserve(rows.size() + 1);
 

@@ -5286,6 +5286,41 @@ llama_context * server_context::get_llama_context() const {
     return impl->ctx_tgt;
 }
 
+void server_context::print_memory_breakdown() const {
+    if (impl->ctx_tgt == nullptr) {
+        return;
+    }
+    std::vector<common_memory_breakdown_row> rows = common_memory_breakdown_rows(impl->ctx_tgt);
+    if (impl->ctx_dft != nullptr) {
+        // same merge as get_memory_data(): an MTP draft runs on the target model, so its weights are counted once,
+        // and total/free describe the whole device, so they come from the target rows
+        const bool shares_model = llama_get_model(impl->ctx_dft) == llama_get_model(impl->ctx_tgt);
+        for (const common_memory_breakdown_row & row_dft : common_memory_breakdown_rows(impl->ctx_dft)) {
+            const size_t model_dft = shares_model ? 0 : row_dft.model;
+            auto it = std::find_if(rows.begin(), rows.end(), [&](const common_memory_breakdown_row & row) {
+                return row.kind == row_dft.kind && row.name == row_dft.name;
+            });
+            if (it == rows.end()) {
+                common_memory_breakdown_row row = row_dft;
+                row.model = model_dft;
+                const auto pos = row.kind == common_memory_breakdown_row::DEVICE
+                    ? std::find_if(rows.begin(), rows.end(), [](const common_memory_breakdown_row & r) {
+                          return r.kind != common_memory_breakdown_row::DEVICE;
+                      })
+                    : rows.end();
+                rows.insert(pos, std::move(row));
+                continue;
+            }
+            it->model   += model_dft;
+            it->context += row_dft.context;
+            it->compute += row_dft.compute;
+        }
+        LOG_TRC("%s: memory breakdown of the target and draft contexts%s\n", __func__,
+            shares_model ? " (the draft shares the target weights, counted once)" : "");
+    }
+    common_memory_breakdown_print(rows);
+}
+
 server_response_reader server_context::get_response_reader() {
     return impl->get_response_reader();
 }

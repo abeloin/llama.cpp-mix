@@ -72,6 +72,9 @@ struct common_memory_reports {
 // rows of common_memory_breakdown_print: model devices first, then host
 std::vector<common_memory_breakdown_row> common_memory_breakdown_rows(const llama_context * ctx);
 
+// print rows built by the caller, e.g. a target context with its draft context added
+void common_memory_breakdown_print(const std::vector<common_memory_breakdown_row> & rows);
+
 // load model + context with no_alloc and return the memory breakdown, params are used as-is
 // n_ctx_train and n_ctx are optional outputs; throws on failure
 std::vector<common_memory_breakdown_row> common_fit_measure(
