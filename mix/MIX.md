@@ -2,7 +2,27 @@
 
 ## Base
 
-- Courante : **b12927 (765002119)**, demandée par le propriétaire le
+- Courante : **b13000 (8b8de44c2)**, demandée par le propriétaire le
+  2026-12-04, sur mix/wip-b13000 — 73 commits amont depuis b12927, dont #33504
+  (fusion short conv avec past en cellule d'état : remplace notre couche
+  602ad3579, retrait par revert ab0b6112f avant le merge), #33507 (depth_mix
+  Inkling 2 en float4), #33389 et #33463 (CONCAT CUDA), #33000 et #33600 (ops
+  internes), #33190 (BF16 refusé dans supports_op), #30523 (lot > n_batch ou
+  n_ubatch : erreur au lieu d'un abort). Essai de merge à blanc : 2 fichiers en
+  conflit (fusion.cu, ggml-cuda.cu) ; après le revert, un seul : supports_op
+  ARGSORT de ggml-cuda.cu — garde F32 amont gardée, macro
+  GGML_CUDA_USE_CUB_ARGSORT de notre couche af678a5a8 (hipCUB) gardée (amont :
+  GGML_CUDA_USE_CUB). Merge --no-ff bba4ae647 (tag banc-20261204-b13000), build
+  recette prod vert. Porte de build (banc/gate-b13000.sh, llama-mix-notes,
+  2026-12-04, témoin prod mix-b12927-r1 = 9f67699a) : test-backend-ops ROCm0
+  23221/23221 ; run-banc 6 préréglages neutres (±2 %) sauf Inkling q2-131k tg
+  +2 % (36.23 -> 37.0 t/s) et Qwen3.6 MTP en légère hausse ; llama-bench Inkling
+  tg128 +2.8 % (43.16 -> 44.37), d4096 +2.7 %, Qwen3.6 tg à profondeur neutre ;
+  VRAM et acceptation MTP inchangées ; fumée serveur correcte. Textes gloutons
+  différents sur Qwen3.8 @96k (dès le premier caractère) et sur la vision
+  Gemma 4 : non investigués, constatés aussi à la porte précédente, acceptés
+  par le propriétaire (2026-12-04).
+- Précédente : **b12927 (765002119)**, demandée par le propriétaire le
   2026-12-02, sur mix/wip-b12927 — 63 commits amont depuis b12864, dont
   #33373 (rejeu des points de reprise à temp 0 : déjà en couche « pr: »,
   retrait par la base), #32930 (noyau MMA FA pour l'attention sans masque sur
@@ -219,7 +239,8 @@
   PR (ou un équivalent) entre dans la base amont ; à rejouer à chaque cycle de
   base tant qu'elle est ouverte.
 
-- mix: fusion short conv d'Inkling 2 avec les états récurrents lus en place
+- RETIRÉ (2026-12-04, base b13000, revert ab0b6112f) — condition de RETRAIT atteinte : ggml-org#33504 (111f42974) autorise la fusion short conv quand past est la cellule d'état ; Inkling +2 % à la porte, aucune perte. Ancienne ligne :
+  mix: fusion short conv d'Inkling 2 avec les états récurrents lus en place
   (602ad3579, code à nous) — depuis ggml-org#30139 (base b12864), past est lu
   dans la cellule d'état et ggml_cuda_try_fuse_short_conv (amont #33060)
   refusait toujours la fusion (Inkling q2-131k -8,8 % contre r5 ; amont pur
