@@ -5378,17 +5378,8 @@ mtmd_memory_usage mtmd_get_memory_usage(const char * mmproj_fname,
         mtmd_log_set(stub_log_callback, nullptr); // suppress logging
         ctx.reset(new mtmd_context(mmproj_fname, nullptr, ctx_params, true));
         mtmd_log_set(saved_log_callback, saved_log_user_data); // restore log callback
-        // compute buffers are shared, weights are per model
-        std::map<ggml_backend_dev_t, size_t> total_mem = ctx->backends->get_mem_compute();
-        for (const auto * m : { ctx->models.v.get(), ctx->models.a.get(), ctx->models.gen_a.get() }) {
-            if (m) {
-                for (auto & [dev, size] : m->mem_weights) {
-                    total_mem[dev] += size;
-                }
-            }
-        }
         mtmd_memory_usage res;
-        res.backend_mem_usage = std::move(total_mem);
+        res.backend_mem_usage = mtmd_get_ctx_memory_usage(ctx.get());
         res.image_max_tokens  = ctx->ctx_v ? ctx->ctx_v->model.image_max_tokens() : -1;
         res.use_non_causal    = ctx->ctx_v ? mtmd_decode_use_non_causal(ctx.get(), nullptr) : false;
         return res;
@@ -6719,4 +6710,17 @@ int32_t mtmd_audio_stream_moshi::step(llama_token last_token) {
         codes_off = keep_from;
     }
     return 1;
+}
+
+std::map<ggml_backend_dev_t, size_t> mtmd_get_ctx_memory_usage(const mtmd_context * ctx) {
+    // compute buffers are shared, weights are per model
+    std::map<ggml_backend_dev_t, size_t> total_mem = ctx->backends->get_mem_compute();
+    for (const auto * m : { ctx->models.v.get(), ctx->models.a.get(), ctx->models.gen_a.get() }) {
+        if (m) {
+            for (auto & [dev, size] : m->mem_weights) {
+                total_mem[dev] += size;
+            }
+        }
+    }
+    return total_mem;
 }
