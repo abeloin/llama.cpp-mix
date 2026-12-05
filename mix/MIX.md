@@ -297,6 +297,24 @@
   restreint les candidats de top-k de la même façon (ou si la PR proposée entre dans
   la base).
 
+- pr: mémoire par appareil sur /metrics et GET /memory, contexte du brouillon
+  compté (ggml-org/llama.cpp#26130, commit 0c27eece8, tobocop2 ; PR amont
+  OUVERTE, revue requise), demandée par le propriétaire le 2026-12-05 ; merge
+  --no-ff f0f04fe77 de la tête de la PR (3 commits, base b11970) sur
+  mix/wip-pr26130, verbatim sauf tools/mtmd/mtmd.cpp : l'assistant
+  mtmd_get_ctx_memory_usage() de la PR reprend le calcul actuel de l'amont
+  (get_mem_compute() partagé + mem_weights par modèle). Plus
+  mix: breakdown d'arrêt du serveur avec le contexte du brouillon (1f2f17c65,
+  code à nous, 46 lignes : server_context::print_memory_breakdown() fusionne
+  les lignes du brouillon comme get_memory_data() de la PR ; surcharge de
+  common_memory_breakdown_print() sur des lignes). Tag banc-20261205-pr26130,
+  build recette prod vert. Vérification fonctionnelle (Qwen4 @fit600-cache-kv51,
+  llama-mix-notes, 2026-12-05) : breakdown d'arrêt ROCm0 contexte 6449 -> 6557,
+  calcul 577 -> 1135, « unaccounted » 1491 -> 824 MiB ; GET /memory et /metrics
+  donnent les mêmes octets. RETRAIT : la partie pr dès que #26130 (ou un
+  équivalent) entre dans la base ; la partie mix dès que l'amont imprime le
+  brouillon à l'arrêt (à proposer avec #26130, décision du propriétaire).
+
 ## Conflits
 
 Néant en cours.
