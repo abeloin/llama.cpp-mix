@@ -18,10 +18,15 @@
   23221/23221 ; run-banc 6 préréglages neutres (±2 %) sauf Inkling q2-131k tg
   +2 % (36.23 -> 37.0 t/s) et Qwen3.6 MTP en légère hausse ; llama-bench Inkling
   tg128 +2.8 % (43.16 -> 44.37), d4096 +2.7 %, Qwen3.6 tg à profondeur neutre ;
-  VRAM et acceptation MTP inchangées ; fumée serveur correcte. Textes gloutons
-  différents sur Qwen3.8 @96k (dès le premier caractère) et sur la vision
-  Gemma 4 : non investigués, constatés aussi à la porte précédente, acceptés
-  par le propriétaire (2026-12-04).
+  VRAM et acceptation MTP inchangées ; fumée serveur correcte. Deux écarts de
+  texte de la porte, relancés le 2026-12-04 (banc/relance-b13000.sh) : vision
+  Gemma 4 — vision-img.sh échantillonnait à température 0,1 ; à température 0,
+  deux démarrages par bras donnent des textes identiques entre bras et entre
+  démarrages (pas de régression) ; Qwen3.8 @96k — le témoin diverge déjà de
+  lui-même d'un démarrage à l'autre (deux reps identiques dans une session,
+  textes différents entre sessions, dans les deux bras) : bruit de
+  non-déterminisme entre démarrages, cause non expliquée, identité numérique
+  des bras non démontrée par ce test (seul un KLD le pourrait).
 - Précédente : **b12927 (765002119)**, demandée par le propriétaire le
   2026-12-02, sur mix/wip-b12927 — 63 commits amont depuis b12864, dont
   #33373 (rejeu des points de reprise à temp 0 : déjà en couche « pr: »,
