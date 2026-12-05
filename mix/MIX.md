@@ -20,8 +20,11 @@
   identique en glouton, acceptation MTP 49,2 -> 50,6 % en échantillonnage de
   prod (ABBA, 16 reps), profondeur 3 toujours -10 % ; llama-bench Inkling
   neutre, Qwen3.6 --n-cpu-moe 40 de signe changeant entre deux passes (bruit,
-  aucun commit sur ce chemin) ; vision et fumée serveur correctes. Intégration
-  à mix/gfx1101 en attente de l'accord du propriétaire.
+  aucun commit sur ce chemin) ; vision et fumée serveur correctes. Intégrée à
+  mix/gfx1101 par avance rapide après accord du propriétaire le 2026-12-05 ;
+  tag mix-b13017-r1 (arbre de code identique à 5e8fdb235, seul MIX.md
+  diffère), mis en production le même jour (apporte aussi la couche #26130 +
+  breakdown d'arrêt de r2, jamais déployée jusque-là).
 - Précédente : **b13000 (8b8de44c2)**, demandée par le propriétaire le
   2026-12-04, sur mix/wip-b13000 — 73 commits amont depuis b12927, dont #33504
   (fusion short conv avec past en cellule d'état : remplace notre couche
