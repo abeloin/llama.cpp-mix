@@ -12,7 +12,16 @@
   (qwen35/qwen35moe, élagage d2t du vocabulaire du brouillon MTP), #33734
   (rognage précoce, autres architectures), #33448 (HIP Vega20), reste hors
   pile. Essai de merge à blanc (merge-tree) : aucun conflit. Ligne écrite
-  avant le merge ; suite (merge, build, porte) ajoutée une fois faite.
+  avant le merge. Merge --no-ff 5e8fdb235 (tag banc-20261205-b13017), aucun
+  conflit, qwen4exp.cpp identique à l'amont ; build recette prod vert. Porte
+  de build (banc/gate-b13017.sh + banc/suivi-b13017.sh, llama-mix-notes,
+  2026-12-05, témoin prod mix-b13000-r1 = 98c017e0) [bon] : test-backend-ops
+  ROCm0 23261/23261 ; run-banc 7 préréglages neutres (±1,6 %) ; Qwen4 : cible
+  identique en glouton, acceptation MTP 49,2 -> 50,6 % en échantillonnage de
+  prod (ABBA, 16 reps), profondeur 3 toujours -10 % ; llama-bench Inkling
+  neutre, Qwen3.6 --n-cpu-moe 40 de signe changeant entre deux passes (bruit,
+  aucun commit sur ce chemin) ; vision et fumée serveur correctes. Intégration
+  à mix/gfx1101 en attente de l'accord du propriétaire.
 - Précédente : **b13000 (8b8de44c2)**, demandée par le propriétaire le
   2026-12-04, sur mix/wip-b13000 — 73 commits amont depuis b12927, dont #33504
   (fusion short conv avec past en cellule d'état : remplace notre couche
