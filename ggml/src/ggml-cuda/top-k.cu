@@ -248,23 +248,45 @@ static __global__ void top_k_radix_gather(
     }
 }
 
+// mix: block count and row chunk of the radix path, shared with the reservation below
+static void top_k_radix_dims(int64_t ncols, int64_t nrows, int & blocks_per_row, int64_t & chunk_nrows) {
+    constexpr int NBINS = 256; // 1 << RADIX_BITS of top_k_radix_cuda
+    blocks_per_row = (int) std::min<int64_t>((ncols + 1023) / 1024, 64);
+    // chunk the rows to bound the histogram memory to 64 MB
+    chunk_nrows = ggml_cuda_chunk_nrows((size_t) blocks_per_row * NBINS * sizeof(int), nrows);
+}
+
+// mix: bytes of the radix states and histograms, states first, each part 128-byte aligned
+static size_t top_k_radix_scratch_bytes(int64_t ncols, int64_t nrows) {
+    int blocks_per_row; int64_t chunk_nrows;
+    top_k_radix_dims(ncols, nrows, blocks_per_row, chunk_nrows);
+    return GGML_PAD((size_t) chunk_nrows * sizeof(top_k_radix_state), 128) + (size_t) chunk_nrows * blocks_per_row * 256 * sizeof(int);
+}
+
+// scratch: memory reserved for the states and histograms (top_k_radix_scratch_bytes), nullptr to take them from the pool
 static void top_k_radix_cuda(
         ggml_cuda_pool & pool,
-        const float * src, int * dst, int ncols, int64_t nrows, int k, cudaStream_t stream) {
+        const float * src, int * dst, int ncols, int64_t nrows, int k, cudaStream_t stream, void * scratch = nullptr) {
     constexpr int BLOCK_SIZE = 256;
     constexpr int RADIX_BITS = 8;
     constexpr int NBINS = 1 << RADIX_BITS;
-    const int blocks_per_row = (int) std::min<int64_t>(((int64_t) ncols + 1023) / 1024, 64);
+    static_assert(NBINS == 256, "top_k_radix_dims assumes 256 bins");
+    int blocks_per_row; int64_t chunk_nrows;
+    top_k_radix_dims(ncols, nrows, blocks_per_row, chunk_nrows);
     // each block of a row reads a contiguous range of whole tiles
     const int block_cols = (int) (((int64_t) ncols + blocks_per_row * BLOCK_SIZE - 1) / (blocks_per_row * BLOCK_SIZE) * BLOCK_SIZE);
 
-    // chunk the rows to bound the histogram memory to 64 MB
-    const int64_t chunk_nrows = ggml_cuda_chunk_nrows((size_t) blocks_per_row * NBINS * sizeof(int), nrows);
-
-    ggml_cuda_pool_alloc<top_k_radix_state> states_alloc(pool, chunk_nrows);
-    ggml_cuda_pool_alloc<int> histograms_alloc(pool, (size_t) chunk_nrows * blocks_per_row * NBINS);
-    top_k_radix_state * states = states_alloc.get();
-    int * histograms = histograms_alloc.get();
+    ggml_cuda_pool_alloc<top_k_radix_state> states_alloc(pool);
+    ggml_cuda_pool_alloc<int> histograms_alloc(pool);
+    top_k_radix_state * states;
+    int * histograms;
+    if (scratch != nullptr) {
+        states     = (top_k_radix_state *) scratch;
+        histograms = (int *) ((char *) scratch + GGML_PAD((size_t) chunk_nrows * sizeof(top_k_radix_state), 128));
+    } else {
+        states     = states_alloc.alloc(chunk_nrows);
+        histograms = histograms_alloc.alloc((size_t) chunk_nrows * blocks_per_row * NBINS);
+    }
 
     for (int64_t i = 0; i < nrows; i += chunk_nrows) {
         const int iter_nrows = std::min(chunk_nrows, nrows - i);
@@ -317,6 +339,88 @@ static void top_k_argsort_cuda(
     }
 }
 
+enum top_k_path {
+    TOP_K_PATH_ARGSORT_BITONIC,
+    TOP_K_PATH_ARGSORT_CUB,
+    TOP_K_PATH_CUB_PER_ROW,
+    TOP_K_PATH_RADIX,
+};
+
+// mix: the dispatch of ggml_cuda_op_top_k, unchanged, as one function so that the reservation sees the same path
+static top_k_path top_k_select_path(const int device, const int64_t ncols, const int64_t nrows) {
+#ifdef CUB_TOP_K_AVAILABLE
+    // a single row always uses DeviceTopK if available
+    const bool bitonic_short    = nrows > 1 && ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC;
+#else
+    const bool bitonic_short    = ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC;
+#endif // CUB_TOP_K_AVAILABLE
+    const bool bitonic_few_rows = nrows > GGML_CUDA_TOP_K_NROWS_THRESHOLD &&
+                                  ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC_FEW_ROWS &&
+                                  nrows <= ggml_cuda_info().devices[device].nsm;
+
+    if (bitonic_short || bitonic_few_rows) {
+        // the padded row must fit in shared memory
+        const int ncols_pad = next_power_of_2(ncols);
+        if (ncols_pad * sizeof(int) <= ggml_cuda_info().devices[device].smpb) {
+            return TOP_K_PATH_ARGSORT_BITONIC;
+        }
+    }
+
+    if (nrows > GGML_CUDA_TOP_K_NROWS_THRESHOLD) {
+        return TOP_K_PATH_RADIX;
+    }
+
+#ifdef CUB_TOP_K_AVAILABLE
+    return TOP_K_PATH_CUB_PER_ROW;
+#elif defined(GGML_CUDA_USE_CUB)  // CUB_TOP_K_AVAILABLE
+    return ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_ARGSORT ? TOP_K_PATH_ARGSORT_CUB : TOP_K_PATH_RADIX;
+#else                             // GGML_CUDA_USE_CUB
+    return TOP_K_PATH_RADIX;
+#endif                            // CUB_TOP_K_AVAILABLE
+}
+
+// mix: the radix histograms grow with the number of columns (one block per 1024, at most 64). Taken from the memory pool,
+// the legacy pool (HIP default, GGML_HIP_NO_VMM) keeps every size it served: on Qwen4 (QSA indexer, n_kv/4 columns,
+// 512 rows) a long prefill stacked a new buffer every ~4096 KV cells, ~220 MiB at 192k for a 23 MiB need. With the
+// legacy pool, reserve them after the TOP_K output instead, in the compute buffer: the reserve graph (full ubatch, every
+// KV cell) sizes them for the worst case once, and --fit counts them. Off with GGML_CUDA_TOP_K_RESERVE=0; never with the
+// VMM pool, which does not stack buffers.
+static bool top_k_reserve_enabled(const int device) {
+    static const bool enabled = [] {
+        const char * env = getenv("GGML_CUDA_TOP_K_RESERVE");
+        return env == nullptr || atoi(env) != 0;
+    }();
+    return enabled && !ggml_cuda_info().devices[device].vmm;
+}
+
+// mix: bytes to reserve after the output of a TOP_K, 0 when its path or the pool does not need them
+static size_t top_k_scratch_bytes(const int device, const ggml_tensor * dst) {
+    const ggml_tensor * src0 = dst->src[0];
+    if (!top_k_reserve_enabled(device) || dst->view_src != nullptr || src0 == nullptr) {
+        return 0;
+    }
+    const int64_t ncols = src0->ne[0];
+    const int64_t nrows = ggml_nrows(src0);
+    if (top_k_select_path(device, ncols, nrows) != TOP_K_PATH_RADIX) {
+        return 0;
+    }
+    return top_k_radix_scratch_bytes(ncols, nrows);
+}
+
+size_t ggml_cuda_top_k_get_alloc_size(int device, const ggml_tensor * dst) {
+    const size_t scratch = top_k_scratch_bytes(device, dst);
+    return scratch == 0 ? ggml_nbytes(dst) : GGML_PAD(ggml_nbytes(dst), 128) + scratch;
+}
+
+// mix: whether the buffer holding dst gave it the scratch, i.e. whether its type sized it with ggml_cuda_top_k_get_alloc_size
+static bool top_k_scratch_reserved(const int device, const ggml_tensor * dst) {
+    const size_t scratch = top_k_scratch_bytes(device, dst);
+    if (scratch == 0 || dst->buffer == nullptr) {
+        return false;
+    }
+    return ggml_backend_buft_get_alloc_size(ggml_backend_buffer_get_type(dst->buffer), dst) >= GGML_PAD(ggml_nbytes(dst), 128) + scratch;
+}
+
 void ggml_cuda_op_top_k(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     const ggml_tensor * src0   = dst->src[0];
     const float *       src0_d = (const float *) src0->data;
@@ -335,42 +439,39 @@ void ggml_cuda_op_top_k(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
 
     const int device = ggml_cuda_get_device();
 
-#ifdef CUB_TOP_K_AVAILABLE
-    // a single row always uses DeviceTopK if available
-    const bool bitonic_short    = nrows > 1 && ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC;
-#else
-    const bool bitonic_short    = ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC;
-#endif // CUB_TOP_K_AVAILABLE
-    const bool bitonic_few_rows = nrows > GGML_CUDA_TOP_K_NROWS_THRESHOLD &&
-                                  ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC_FEW_ROWS &&
-                                  nrows <= ggml_cuda_info().devices[device].nsm;
-
-    if (bitonic_short || bitonic_few_rows) {
-        // the padded row must fit in shared memory
-        const int ncols_pad = next_power_of_2(ncols);
-        if (ncols_pad * sizeof(int) <= ggml_cuda_info().devices[device].smpb) {
+    switch (top_k_select_path(device, ncols, nrows)) {
+        case TOP_K_PATH_ARGSORT_BITONIC:
             top_k_argsort_cuda(pool, src0_d, dst_d, ncols, nrows, k, false, stream);
-            return;
-        }
-    }
-
-    if (nrows > GGML_CUDA_TOP_K_NROWS_THRESHOLD) {
-        top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream);
-        return;
-    }
-
+            break;
+        case TOP_K_PATH_ARGSORT_CUB:
+            top_k_argsort_cuda(pool, src0_d, dst_d, ncols, nrows, k, true, stream);
+            break;
+        case TOP_K_PATH_CUB_PER_ROW:
 #ifdef CUB_TOP_K_AVAILABLE
-    // TODO: Assess perf of `DeviceBatchedTopK` for multi-row TopK & CCCL >= 3.5.0, re-running perf sweep of https://github.com/ggml-org/llama.cpp/pull/28713
-    for (int64_t i = 0; i < nrows; i++) {
-        top_k_cub(pool, src0_d + i * ncols, dst_d + i * k, ncols, k, stream);
+            // TODO: Assess perf of `DeviceBatchedTopK` for multi-row TopK & CCCL >= 3.5.0, re-running perf sweep of https://github.com/ggml-org/llama.cpp/pull/28713
+            for (int64_t i = 0; i < nrows; i++) {
+                top_k_cub(pool, src0_d + i * ncols, dst_d + i * k, ncols, k, stream);
+            }
+#else
+            GGML_ABORT("DeviceTopK is not available");
+#endif // CUB_TOP_K_AVAILABLE
+            break;
+        case TOP_K_PATH_RADIX: {
+            void * scratch = nullptr;
+            if (top_k_reserve_enabled(device)) {
+                if (top_k_scratch_reserved(device, dst)) {
+                    scratch = (char *) dst->data + GGML_PAD(ggml_nbytes(dst), 128);
+                } else {
+                    static bool warned = false;
+                    if (!warned) {
+                        GGML_LOG_WARN("%s: TOP_K %s (%lld x %lld): no reserved scratch after the output, "
+                                      "the radix histograms come from the memory pool, which keeps every size it served\n",
+                                      __func__, dst->name, (long long) ncols, (long long) nrows);
+                        warned = true;
+                    }
+                }
+            }
+            top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream, scratch);
+        } break;
     }
-#elif defined(GGML_CUDA_USE_CUB)  // CUB_TOP_K_AVAILABLE
-    if (ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_ARGSORT) {
-        top_k_argsort_cuda(pool, src0_d, dst_d, ncols, nrows, k, true, stream);
-    } else {
-        top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream);
-    }
-#else                             // GGML_CUDA_USE_CUB
-    top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream);
-#endif                            // CUB_TOP_K_AVAILABLE
 }

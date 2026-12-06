@@ -345,6 +345,29 @@
   équivalent) entre dans la base ; la partie mix dès que l'amont imprime le
   brouillon à l'arrêt (à proposer avec #26130, décision du propriétaire).
 
+- mix: TOP_K, voie radix — histogrammes réservés après la sortie dans le tampon
+  de calcul sur le pool legacy (08f92dde9, code à nous, ggml/src/ggml-cuda/
+  top-k.cu, top-k.cuh, ggml-cuda.cu), demandé par le propriétaire le
+  2026-12-05. Cause : sur HIP (GGML_HIP_NO_VMM=ON par défaut), le pool legacy
+  garde chaque tampon trop petit ; les histogrammes radix du TOP_K de
+  l'indexeur QSA de Qwen4 (512 Kio par 4096 cellules KV à ub 512, plafond
+  32 Mio) y montaient à ~220 Mio retenus à 192k. Le dispatch passe par
+  top_k_select_path() (inchangé) ; get_alloc_size du type de tampon ajoute la
+  réserve au TOP_K quand la voie est radix et le pool legacy ;
+  GGML_CUDA_TOP_K_RESERVE=0 l'éteint ; sans réserve, avertissement unique et
+  retour au pool (même schéma que #23907). Porte (llama-mix-notes,
+  2026-12-05, wt/topk) [bon] : test-backend-ops ROCm0 23261/23261, TOP_K
+  534/534 réserve active et =0, ARGSORT 101/101 ; long-qwen4-256k.sh (np 1,
+  256k, q4_0, cache 4550) : VRAM plate 12064 Mio de 17k à 192k (legacy
+  12064 -> 12237), 208 Mio libres à 192k (legacy 35), vitesse inchangée
+  (mesure unique, indicatif), tampon de calcul inchangé (la réserve tient sous
+  le pic existant). Intégrée à mix/gfx1101 par merge --no-ff après accord du
+  propriétaire le 2026-12-05 ; tag mix-b13017-r2 (arbre de code identique à
+  08f92dde9), non déployé (prod : mix-b13017-r1). RETRAIT : dès que l'amont
+  réserve ces histogrammes ou que le pool VMM marche sur HIP
+  (rocm-systems#16036, PR #16014) et devient le défaut ; proposable à l'amont
+  (texte du propriétaire).
+
 ## Conflits
 
 Néant en cours.
