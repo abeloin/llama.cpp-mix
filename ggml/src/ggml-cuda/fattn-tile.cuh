@@ -418,6 +418,16 @@ static constexpr bool ggml_cuda_flash_attn_ext_tile_may_use_sparse(
 }
 
 bool ggml_cuda_flash_attn_ext_tile_shall_use_sparse(const int cc, const ggml_tensor * dst, const int DKQ, const int DV);
+
+// Whether the sparse tile kernel may read quantized K/V directly (RDNA3, small batches, see ggml_cuda_fattn_tile_direct_kv)
+// instead of leaving those batches to the dense direct read. GGML_CUDA_FA_SPARSE_DIRECT=0 turns it off.
+static inline bool ggml_cuda_fattn_tile_sparse_direct_enabled() {
+    static const bool enabled = [] {
+        const char * env = getenv("GGML_CUDA_FA_SPARSE_DIRECT");
+        return env == nullptr || atoi(env) != 0;
+    }();
+    return enabled;
+}
 #endif // GGML_USE_HIP
 
 // Function that performs a single iteration in for the KQ matrix multiplication:
@@ -1144,14 +1154,17 @@ static void launch_fattn_tile_switch_ncols1(ggml_backend_cuda_context & ctx, ggm
     constexpr size_t nbytes_shared = 0;
 
 #ifdef GGML_USE_HIP
-    // the sparse variant (GCN) reads F16 K/V only: never instantiated with the directly read quantized K/V of RDNA3
-    if constexpr (type_K == GGML_TYPE_F16 && type_V == GGML_TYPE_F16 && !bias_indexed && !use_kv_rows && ggml_cuda_flash_attn_ext_tile_may_use_sparse(DKQ, DV, ncols2, use_logit_softcap)) {
-        if (ggml_cuda_flash_attn_ext_tile_shall_use_sparse(cc, dst, DKQ, DV)) {
+    // the sparse variant reads F16 K/V, or both K and V quantized and read directly (RDNA3 small batches: the quantized
+    // type cases are only instantiated for ggml_cuda_fattn_tile_direct_kv), never a mix of the two
+    constexpr bool sparse_types = (type_K == GGML_TYPE_F16) == (type_V == GGML_TYPE_F16);
+    if constexpr (sparse_types && !bias_indexed && !use_kv_rows && ggml_cuda_flash_attn_ext_tile_may_use_sparse(DKQ, DV, ncols2, use_logit_softcap)) {
+        if ((type_K == GGML_TYPE_F16 || ggml_cuda_fattn_tile_sparse_direct_enabled()) &&
+                ggml_cuda_flash_attn_ext_tile_shall_use_sparse(cc, dst, DKQ, DV)) {
             const int nwarps = ggml_cuda_fattn_tile_get_nthreads(DKQ, DV, ncols2, cc) / warp_size;
             const int nbatch_fa = ggml_cuda_fattn_tile_get_nbatch_fa(DKQ, DV, ncols2, cc);
             fattn_kernel_t fattn_kernel = flash_attn_tile<DKQ, DV, 1, ncols2, use_logit_softcap, false, type_K, type_V, false, true>;
             launch_fattn<DV, 1, ncols2, T_K, T_V>
-                (ctx, dst, fattn_kernel, nwarps, nbytes_shared, nbatch_fa, true, true, false, true, warp_size);
+                (ctx, dst, fattn_kernel, nwarps, nbytes_shared, nbatch_fa, type_K == GGML_TYPE_F16, type_V == GGML_TYPE_F16, false, true, warp_size);
             return;
         }
     }
