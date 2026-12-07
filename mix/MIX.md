@@ -368,6 +368,48 @@
   (rocm-systems#16036, PR #16014) et devient le défaut ; proposable à l'amont
   (texte du propriétaire).
 
+- pr: tile FlashAttention creux sur RDNA2/3/4, noyau de masque optimisé
+  (ggml-org/llama.cpp#32741, commit 64d60c506, IMbackK ; PR amont OUVERTE),
+  importée verbatim par merge --no-ff de la tête de la PR (b30a568ea), sans
+  conflit textuel ; ggml/src/ggml-cuda/fattn.cu, fattn-common.cuh,
+  fattn-tile.cuh, fattn-mma-f16.cuh. Sur gfx1101, avec un cache quantifié, la
+  PR ne prend la voie creuse que si ne1 > 2 ou GQA >= 12 et convertit tout le
+  cache en F16 : dans ce mix elle ne prend que le prefill (ub 512), le décode
+  et la vérification MTP (<= 8 colonnes) restant à la lecture directe des K/V
+  quantifiés de la couche rdna3 (ggml_cuda_fattn_tile_direct_kv). Une
+  adaptation donnant la priorité au creux au décode (9299e1562) a été mesurée
+  plus lente puis retirée (revert 6a3a13fb3) ; elle n'est pas dans l'arbre.
+  Mesures sur Qwen4-35B-A3B (QSA, long-256k, q4_0/q4_0) : prefill +18 % à
+  115k, jusqu'à +60 % vers 192k ; KLD 0,0214 contre un bruit de 0,0233 (même
+  modèle à -ub 256). Porte contre mix-b13017-r2 [bon] : test-backend-ops ROCm0
+  23269/23269 ; décode à ±0,3 % sur 5 des 7 préréglages, textes changés sur
+  Qwen3.8 et Qwen4 (prefill par le noyau tile, numérique différente) ; Qwen4 en
+  échantillonnage de prod, 16 reps par bras : étapes par seconde -0,4 %,
+  acceptation MTP -1,6 point (dans le bruit) ; VRAM libre égale. RETRAIT : dès
+  que la PR (ou un équivalent) entre dans la base amont ; à rejouer à chaque
+  cycle de base tant qu'elle est ouverte.
+- mix: cas test-backend-ops FLASH_ATTN_EXT à la forme QSA de Qwen4-35B-A3B
+  (334f7cae5, code à nous ; tête 256, GQA 8 et 1, indice creux 2048, 8192 et
+  32768 cellules, 1 et 3 colonnes, q4_0/q4_0 et q5_1/q4_0). RETRAIT : avec la
+  couche pr ci-dessus.
+- mix: journal de chaque croissance du pool legacy CUDA/HIP (4d16b0e64, code à
+  nous, ggml-cuda.cu, ggml_cuda_pool_leg::alloc) : une ligne INFO « legacy
+  pool[N] +X MiB (request Y MiB), now Z MiB ». Ce pool n'est jamais rendu ni
+  compté par --fit ; la ligne permet de suivre ce qu'il retient. RETRAIT : dès
+  que le pool VMM marche sur HIP et devient le défaut (rocm-systems#16036).
+- mix: scratch FlashAttention réservé derrière dst dans le tampon de calcul
+  (caff0cf88, code à nous, fattn-common.cuh, fattn.cu) : get_alloc_size
+  interroge launch_fattn à blanc (contexte factice, sans lancement) pour la
+  taille de dst_tmp, dst_tmp_meta et KV_max, puis launch_fattn les place à la
+  suite de dst au lieu du pool legacy ; GGML_CUDA_FA_SCRATCH_RESERVE=0
+  l'éteint. Cause : le prefill creux de #32741 prenait ~50 Mio par contexte
+  (principal et brouillon MTP) dans le pool legacy, hors --fit. Mesure
+  (Qwen4, long-256k) : projection --fit 11211 -> 11315 Mio, « non compté » à
+  l'arrêt 906 -> 802 Mio (celui de r2 : 798), même pic, même vitesse ;
+  croissance du pool legacy pendant les tests FA : 0 avec la réserve, 9 sans.
+  RETRAIT : dès que l'amont réserve ce scratch ou que le pool VMM marche sur
+  HIP et devient le défaut.
+
 ## Conflits
 
 Néant en cours.
