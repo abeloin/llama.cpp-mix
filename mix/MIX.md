@@ -20,7 +20,17 @@
   cas q8_1 partagé et mat-vec multi-colonnes contre les cas ids -1 et
   F8_E4M3 amont) : tous gardés. Chevauchement sans conflit textuel vérifié :
   mmvq.cu (amont : ids -1 dans les noyaux ; nous : cache q8_1 côté hôte).
-  Ligne écrite avant le merge.
+  Ligne écrite avant le merge. Merge --no-ff 6e839d807 (tag banc-20261207-b13045) ;
+  nos couches identiques fichier par fichier avant et après (diff contre la
+  base) ; build recette prod vert. Porte de build (banc/gate-b13045.sh,
+  2026-12-07, témoin prod mix-b13017-r5 = 48dd80a9) [bon] : test-backend-ops
+  ROCm0 24080/24080 ; run-banc à ±0,4 % sur 5 préréglages, Qwen3.6 -1,7 %
+  (plages chevauchantes, dans le bruit) ; Qwen4 : texte glouton changé
+  (ggml-org/llama.cpp#33707), en échantillonnage de prod (ABBA, 16 reps) tg
+  +2,8 %, étapes par seconde +1,5 %, acceptation MTP 49,1 -> 50,4 % ; VRAM
+  libre égale ; llama-bench, vision et fumée serveur normaux. Intégrée à
+  mix/gfx1101 par avance rapide après accord du propriétaire le 2026-12-07 ;
+  tag mix-b13045-r1, mis en production le même jour.
 - Précédente : **b13017 (f5e106b4e)**, demandée par le propriétaire le
   2026-12-05, sur mix/wip-b13017 (depuis mix/gfx1101 = mix-b13000-r2 + MIX.md)
   — 17 commits amont depuis b13000, pour deux correctifs qwen4exp : #33702
