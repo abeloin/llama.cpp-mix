@@ -368,6 +368,23 @@
   (rocm-systems#16036, PR #16014) et devient le défaut ; proposable à l'amont
   (texte du propriétaire).
 
+- mix: indexeur QSA lisant les clés poolées en place par indices de lignes
+  (d91a3dddc, code à nous ; cas de test en mode eval 6af182fbb) : nouvelle op
+  ggml_lightning_indexer_rows (ggml.h, ggml.c : src[4] = indices I32 des
+  lignes de K), CPU (ops.cpp) et CUDA/HIP (lightning-indexer.cu : les trois
+  noyaux lisent K[rows[i]]) ; les autres backends la refusent. qwen4exp
+  passe les clés poolées du cache quantifié (kpool_access::pooled_rows, vue
+  sans copie) et les indices pool_cells, au lieu d'un get_rows en F32 de
+  toutes les clés poolées à chaque jeton. Cas test-backend-ops
+  LIGHTNING_INDEXER à indices (F16/Q4_0/Q5_1/Q8_0 × 1/3/7/512 jetons),
+  23285/23285. Mesures sur Qwen4-35B-A3B (long-256k, q4_0/q4_0, une passe par
+  bras, indicatif) : KLD 0,0062 contre un bruit de 0,0231 ; décode +0,9 % à
+  17k, +2,4 % à 115k, +3,3 % vers 192k, textes identiques ; tampons de calcul
+  -128 Mio (projection --fit 11315 -> 11188 Mio, pic 12170 -> 12042) ; au
+  profil à 131k, k_get_rows 1,01 -> 0,03 ms/jeton, indexeur 0,24 -> 0,42,
+  GPU par jeton -4,3 %. RETRAIT : dès que l'amont lit les clés de l'indexeur
+  en place ; proposable à l'amont (texte du propriétaire).
+
 ## Conflits
 
 Néant en cours.
