@@ -2,7 +2,26 @@
 
 ## Base
 
-- Courante : **b13017 (f5e106b4e)**, demandée par le propriétaire le
+- Courante : **b13045 (330e9e899)**, demandée par le propriétaire le
+  2026-12-07, sur mix/wip-b13045 (depuis mix/gfx1101 = mix-b13017-r5 + MIX.md)
+  — 28 commits amont depuis b13017, dont ggml-org/llama.cpp#33698 (cache MoE :
+  lectures directes O_DIRECT pipelinées des experts téléversés, anneau de
+  tranches épinglées), ggml-org/llama.cpp#33612 (experts host épinglés avec le
+  cache MoE et -lm auto), ggml-org/llama.cpp#33707 (fusion SIGMOID -> SCALE ->
+  DSV4_HC_POST pour qwen4exp), ggml-org/llama.cpp#32867 (voie DPP HIP pour
+  warp_prefix_inclusive_sum), ggml-org/llama.cpp#33618 (MUL_MAT_ID et ADD_ID
+  sautent les ids -1), ggml-org/llama.cpp#33791 (im2col CUDA plus rapide aux
+  petits IC*KH*KW), ggml-org/llama.cpp#33931 et ggml-org/llama.cpp#33933
+  (serveur) ; reste hors pile (Metal, SYCL, Vulkan, Hexagon, UI, CPU SVE).
+  Aucune couche pr: ouverte n'y entre. Essai de merge à blanc (merge-tree) :
+  2 fichiers en conflit, src/llama-moe-cache.cpp (ajouts des deux côtés au
+  même endroit : nos aides de déduplication des boucles contre le lecteur
+  O_DIRECT de ggml-org/llama.cpp#33698) et tests/test-backend-ops.cpp (nos
+  cas q8_1 partagé et mat-vec multi-colonnes contre les cas ids -1 et
+  F8_E4M3 amont) : tous gardés. Chevauchement sans conflit textuel vérifié :
+  mmvq.cu (amont : ids -1 dans les noyaux ; nous : cache q8_1 côté hôte).
+  Ligne écrite avant le merge.
+- Précédente : **b13017 (f5e106b4e)**, demandée par le propriétaire le
   2026-12-05, sur mix/wip-b13017 (depuis mix/gfx1101 = mix-b13000-r2 + MIX.md)
   — 17 commits amont depuis b13000, pour deux correctifs qwen4exp : #33702
   (b13004, eh_proj du MTP en un seul matmul sur flux et jetons : surcoût du
