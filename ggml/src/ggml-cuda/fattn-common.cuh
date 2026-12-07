@@ -941,8 +941,8 @@ struct flash_attn_load_tile_impl<warp_size, nwarps, I, J, stride_tile, false, oo
 
 // Quantized K/V (q4_0, q5_1, q8_0) read directly by the tile kernel: rows are dequantized while they are
 // copied to SRAM instead of converting the whole K/V cache to f16 beforehand. KV points to the first block
-// of the row slice to load and stride_KV is in blocks. Only the plain variant (no cp.async, sparse rows,
-// indirection or swizzle) is implemented.
+// of the row slice to load and stride_KV is in blocks. Implemented: the plain variant and the sparse one (rows
+// gathered through an index list, as the f16 sparse loaders do); no cp.async, other indirection or swizzle.
 template <typename T_block> struct fattn_kv_block_traits;
 template <> struct fattn_kv_block_traits<block_q4_0> { static constexpr int qk = QK4_0; };
 template <> struct fattn_kv_block_traits<block_q5_1> { static constexpr int qk = QK5_1; };
@@ -965,11 +965,11 @@ static __device__ __forceinline__ void flash_attn_dequantize_kv(const T_block * 
     }
 }
 
-template <int warp_size, int nwarps, int I, int J, int stride_tile, bool oob_check, typename T_block, typename T_dst>
+template <int warp_size, int nwarps, int I, int J, int stride_tile, bool oob_check, bool use_sparse, typename T_block, typename T_dst>
 struct flash_attn_load_tile_quantized {
     static __device__ __forceinline__ void load(
             const T_block * const __restrict__ KV, T_dst * const __restrict__ tile_KV, const int D2, const int stride_KV,
-            const int k_VKQ_0, const int i_sup) {
+            const int k_VKQ_0, const int i_sup, const int32_t * const __restrict__ indices) {
         constexpr int cpy_nb = 16;
         constexpr int cpy_ne = cpy_nb / 4;
         // Values per chunk: 8 halves for a half2 tile, 4 floats for a float tile, as in the f16 loaders.
@@ -979,6 +979,7 @@ struct flash_attn_load_tile_quantized {
         static_assert(std::is_same_v<T_dst, half2> || std::is_same_v<T_dst, float>, "bad T_dst");
         static_assert(J % 8 == 0, "bad J");
         static_assert(J % fattn_kv_block_traits<T_block>::qk == 0, "bad J");
+        GGML_UNUSED(indices);
 
         const int chunks_per_row = 2*D2 / ne_chunk;
 
@@ -1009,7 +1010,11 @@ struct flash_attn_load_tile_quantized {
                     const int k = k0 + (stride_k == warp_size ? threadIdx.x : threadIdx.x % stride_k);
 
                     __align__(16) T_val tmp[ne_chunk];
-                    if (!oob_check || i < i_sup) {
+                    if constexpr (use_sparse) {
+                        // padded slots gather the last listed row, the mask and the KQ bound remove their contribution
+                        const int64_t i_KV = max(indices[k_VKQ_0 + min(i, i_sup - 1)], 0);
+                        flash_attn_dequantize_kv<T_block, T_val, ne_chunk>(KV + i_KV*stride_KV, tmp, k*ne_chunk);
+                    } else if (!oob_check || i < i_sup) {
                         flash_attn_dequantize_kv<T_block, T_val, ne_chunk>(KV + int64_t(k_VKQ_0 + i)*stride_KV, tmp, k*ne_chunk);
                     } else {
 #pragma unroll
@@ -1031,9 +1036,17 @@ struct flash_attn_load_tile_impl<warp_size, nwarps, I, J, stride_tile, false, oo
     static __device__ __forceinline__ void load(                                                                          \
             const T_block * const __restrict__ KV, T_dst * const __restrict__ tile_KV, const int D2, const int stride_KV,   \
             const int k_VKQ_0, const int i_sup, const int32_t * const __restrict__ indices) {                              \
-        GGML_UNUSED(indices);                                                                                             \
-        flash_attn_load_tile_quantized<warp_size, nwarps, I, J, stride_tile, oob_check, T_block, T_dst>::load(           \
-            KV, tile_KV, D2, stride_KV, k_VKQ_0, i_sup);                                                                  \
+        flash_attn_load_tile_quantized<warp_size, nwarps, I, J, stride_tile, oob_check, false, T_block, T_dst>::load(    \
+            KV, tile_KV, D2, stride_KV, k_VKQ_0, i_sup, indices);                                                         \
+    }                                                                                                                     \
+};                                                                                                                        \
+template <int warp_size, int nwarps, int I, int J, int stride_tile, bool oob_check>                                       \
+struct flash_attn_load_tile_impl<warp_size, nwarps, I, J, stride_tile, false, oob_check, true, true, false, T_block, T_dst> { \
+    static __device__ __forceinline__ void load(                                                                          \
+            const T_block * const __restrict__ KV, T_dst * const __restrict__ tile_KV, const int D2, const int stride_KV,   \
+            const int k_VKQ_0, const int i_sup, const int32_t * const __restrict__ indices) {                              \
+        flash_attn_load_tile_quantized<warp_size, nwarps, I, J, stride_tile, oob_check, true, T_block, T_dst>::load(     \
+            KV, tile_KV, D2, stride_KV, k_VKQ_0, i_sup, indices);                                                         \
     }                                                                                                                     \
 }
 

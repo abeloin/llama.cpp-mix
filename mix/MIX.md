@@ -409,6 +409,7 @@
   croissance du pool legacy pendant les tests FA : 0 avec la réserve, 9 sans.
   RETRAIT : dès que l'amont réserve ce scratch ou que le pool VMM marche sur
   HIP et devient le défaut.
+
 - mix: indexeur QSA lisant les clés poolées en place par indices de lignes
   (d91a3dddc, code à nous ; cas de test en mode eval 6af182fbb) : nouvelle op
   ggml_lightning_indexer_rows (ggml.h, ggml.c : src[4] = indices I32 des
@@ -425,6 +426,25 @@
   profil à 131k, k_get_rows 1,01 -> 0,03 ms/jeton, indexeur 0,24 -> 0,42,
   GPU par jeton -4,3 %. RETRAIT : dès que l'amont lit les clés de l'indexeur
   en place ; proposable à l'amont (texte du propriétaire).
+
+- mix: FA tile creux lisant le cache K/V quantifié en place pour les petits lots
+  (0a2b737d9, code à nous, fattn-common.cuh, fattn-tile.cuh) : variante creuse
+  du chargeur quantifié (lignes prises dans la liste d'indices, comme les
+  chargeurs F16 creux) et lancement creux permis quand K et V sont tous deux
+  lus en quantifié (ggml_cuda_fattn_tile_direct_kv : RDNA3, tête 256/512,
+  <= 8 colonnes). Le décode et la vérification MTP de Qwen4-35B-A3B (QSA,
+  indice creux 2048) ne lisent plus que les positions choisies au lieu de tout
+  le cache ; le prefill garde le creux converti en F16 de #32741.
+  GGML_CUDA_FA_SPARSE_DIRECT=0 revient à la lecture directe dense. Mesures sur
+  Qwen4 (q4_0/q4_0) : KLD à -ub 8 0,0223 contre un bruit de 0,0219 ;
+  long-256k, une passe par bras : tg +6 % à 17k, +24 % à 115k, +44 % vers
+  192k (45-46 t/s de 115k à 192k), prefill et VRAM inchangés ; profil à 131k :
+  FA de décode 3,89 -> 0,42 ms/jeton, GPU par jeton -20 %. Porte contre
+  mix-b13017-r4 [bon] : test-backend-ops ROCm0 23285/23285 ; 6 préréglages
+  sans indice creux à ±0,2 % ; Qwen4 en échantillonnage de prod, 16 reps par
+  bras, étapes par seconde +3,3 % à 17k. RETRAIT : dès que l'amont lit les K/V
+  quantifiés dans le noyau tile creux ; proposable à l'amont avec la couche
+  rdna3 de lecture directe (texte du propriétaire).
 
 ## Conflits
 
