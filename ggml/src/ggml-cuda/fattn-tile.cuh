@@ -373,6 +373,10 @@ static constexpr __device__ int ggml_cuda_fattn_tile_get_nbatch_K(const int DKQ,
     return (ggml_cuda_fattn_tile_get_config(DKQ, DV, ncols) >> 23) & ((1 << 9) - 1);
 }
 
+#ifdef GGML_USE_HIP
+bool ggml_cuda_flash_attn_ext_tile_shall_use_sparse(const int cc, const ggml_tensor * dst, const int DKQ, const int DV);
+#endif // GGML_USE_HIP
+
 // Q->ne[1] up to which the tile kernel reads quantized K/V directly instead of converting them to f16 first.
 static constexpr int FATTN_TILE_DIRECT_KV_MAX_NE1 = 8;
 
@@ -400,6 +404,19 @@ static inline bool ggml_cuda_fattn_tile_direct_kv(const int cc, const ggml_tenso
     if (!use_gqa_opt || Q->ne[2] % K->ne[2] != 0 || Q->ne[2] / K->ne[2] < 2 || Q->ne[1] > FATTN_TILE_DIRECT_KV_MAX_NE1) {
         return false;
     }
+
+#ifdef GGML_USE_HIP
+    // A/B adaptation: when ggml_cuda_get_best_fattn_kernel selects the sparse tile kernel for quantized K/V
+    // (same condition, quantized branch), let it run on K/V converted to f16 instead of the dense direct read.
+    {
+        const int  gqa_ratio    = Q->ne[2] / K->ne[2];
+        const bool fast_convert = ggml_is_contiguously_allocated(K) && ggml_is_contiguously_allocated(V) && K->ne[1] >= 8192;
+        if (gqa_ratio % 2 == 0 && (Q->ne[1] > 2 || (gqa_ratio >= 12 && fast_convert)) &&
+                ggml_cuda_flash_attn_ext_tile_shall_use_sparse(cc, dst, Q->ne[0], V->ne[0])) {
+            return false;
+        }
+    }
+#endif // GGML_USE_HIP
 
     return (GGML_CUDA_FA_Q8_0_Q8_0 && K->type == GGML_TYPE_Q8_0 && V->type == GGML_TYPE_Q8_0) ||
            (GGML_CUDA_FA_Q4_0_Q4_0 && K->type == GGML_TYPE_Q4_0 && V->type == GGML_TYPE_Q4_0) ||
