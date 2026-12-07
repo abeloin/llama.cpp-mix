@@ -5,6 +5,8 @@
 #include "fattn-vec.cuh"
 #include "fattn.cuh"
 
+#include <mutex>
+
 #if !defined(GGML_USE_MUSA)
 
 // columns per thread and pass of flash_attn_mask_to_sparse_indices, fewer for 8 queries to limit the registers for the loads
@@ -986,6 +988,45 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
     return tile_kernel;
 }
 
+ggml_cuda_fattn_scratch_query *& ggml_cuda_fattn_scratch_query_current() {
+    thread_local ggml_cuda_fattn_scratch_query * query = nullptr;
+    return query;
+}
+
+bool ggml_cuda_fattn_scratch_reserve() {
+    static const bool reserve = [] {
+        const char * env = getenv("GGML_CUDA_FA_SCRATCH_RESERVE");
+        return env == nullptr || atoi(env) != 0;
+    }();
+    return reserve;
+}
+
+// mix: space behind dst->data that launch_fattn needs for this dst (f16 K/V and scratch), from a dispatch in query mode
+// on a context that never gets a stream or a pool; 0 if the kernel does not go through launch_fattn.
+static size_t ggml_cuda_flash_attn_ext_query_end(int device, const ggml_tensor * dst) {
+    static std::mutex mutex;
+    static ggml_backend_cuda_context * contexts[GGML_CUDA_MAX_DEVICES] = {};
+    ggml_backend_cuda_context * ctx;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (contexts[device] == nullptr) {
+            contexts[device] = new ggml_backend_cuda_context(device); // kept for the process: no stream, pool or handle to free
+        }
+        ctx = contexts[device];
+    }
+
+    ggml_cuda_fattn_scratch_query query;
+    ggml_cuda_fattn_scratch_query *& current = ggml_cuda_fattn_scratch_query_current();
+    ggml_cuda_fattn_scratch_query * const outer = current;
+    int device_prev;
+    CUDA_CHECK(cudaGetDevice(&device_prev));
+    current = &query;
+    ggml_cuda_flash_attn_ext(*ctx, const_cast<ggml_tensor *>(dst));
+    current = outer;
+    ggml_cuda_set_device(device_prev);
+    return query.end;
+}
+
 size_t ggml_cuda_flash_attn_ext_get_alloc_size(int device, const ggml_tensor * dst) {
     GGML_ASSERT(dst->op == GGML_OP_FLASH_ATTN_EXT);
 
@@ -1025,7 +1066,11 @@ size_t ggml_cuda_flash_attn_ext_get_alloc_size(int device, const ggml_tensor * d
     const ggml_cuda_flash_attn_ext_f16_extra_data f16_extra =
         ggml_cuda_flash_attn_ext_get_f16_extra_data(dst, need_f16_K, need_f16_V);
 
-    return f16_extra.end - (uintptr_t) dst->data;
+    size_t size = f16_extra.end - (uintptr_t) dst->data;
+    if (ggml_cuda_fattn_scratch_reserve() && kernel != BEST_FATTN_KERNEL_NONE) {
+        size = std::max(size, ggml_cuda_flash_attn_ext_query_end(device, dst));
+    }
+    return size;
 }
 
 void ggml_cuda_flash_attn_ext(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
