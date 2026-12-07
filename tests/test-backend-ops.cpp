@@ -11680,8 +11680,12 @@ struct test_lightning_indexer : public test_case {
     const int64_t nm; // ne[3] of mask
 
     const ggml_type type_K;
+    const int64_t n_rows; // mix: > 0, keys read through kv row indices into a k of n_rows rows (ggml_lightning_indexer_rows)
 
     std::string vars() override {
+        if (n_rows > 0) {
+            return VARS_TO_STR8(hsk, nh, kv, nb, ns, nm, type_K, n_rows);
+        }
         return VARS_TO_STR7(hsk, nh, kv, nb, ns, nm, type_K);
     }
 
@@ -11694,15 +11698,15 @@ struct test_lightning_indexer : public test_case {
         return ((2 * hsk + 2) * nh + 1) * kv * nb * ns;
     }
 
-    test_lightning_indexer(int64_t hsk = 128, int64_t nh = 64, int64_t kv = 256, int64_t nb = 128, int64_t ns = 1, int64_t nm = 1, ggml_type type_K = GGML_TYPE_F16)
-        : hsk(hsk), nh(nh), kv(kv), nb(nb), ns(ns), nm(nm), type_K(type_K) {}
+    test_lightning_indexer(int64_t hsk = 128, int64_t nh = 64, int64_t kv = 256, int64_t nb = 128, int64_t ns = 1, int64_t nm = 1, ggml_type type_K = GGML_TYPE_F16, int64_t n_rows = 0)
+        : hsk(hsk), nh(nh), kv(kv), nb(nb), ns(ns), nm(nm), type_K(type_K), n_rows(n_rows) {}
 
     ggml_tensor * build_graph(ggml_context * ctx) override {
         ggml_tensor * q = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, hsk, nh, nb, ns);
         ggml_set_param(q);
         ggml_set_name(q, "q");
 
-        ggml_tensor * k = ggml_new_tensor_4d(ctx, type_K, hsk, 1, kv, ns);
+        ggml_tensor * k = ggml_new_tensor_4d(ctx, type_K, hsk, 1, n_rows > 0 ? n_rows : kv, ns);
         ggml_set_param(k);
         ggml_set_name(k, "k");
 
@@ -11714,16 +11718,32 @@ struct test_lightning_indexer : public test_case {
         ggml_set_param(m);
         ggml_set_name(m, "m");
 
-        ggml_tensor * out = ggml_lightning_indexer(ctx, q, k, w, m);
+        ggml_tensor * out;
+        if (n_rows > 0) {
+            ggml_tensor * rows = ggml_new_tensor_1d(ctx, GGML_TYPE_I32, kv);
+            ggml_set_name(rows, "rows");
+            out = ggml_lightning_indexer_rows(ctx, q, k, w, m, rows);
+        } else {
+            out = ggml_lightning_indexer(ctx, q, k, w, m);
+        }
         ggml_set_name(out, "out");
 
         return out;
     }
 
     void initialize_tensors(ggml_context * ctx) override {
+        std::mt19937 rng(1234);
         for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
             if (strcmp(t->name, "m") == 0) {
                 init_tensor_kq_mask(t);
+            } else if (strcmp(t->name, "rows") == 0) {
+                // distinct rows of k in a random order, as the pool cells of a key cache
+                std::vector<int32_t> data(n_rows);
+                for (int64_t i = 0; i < n_rows; ++i) {
+                    data[i] = (int32_t) i;
+                }
+                std::shuffle(data.begin(), data.end(), rng);
+                ggml_backend_tensor_set(t, data.data(), 0, kv * sizeof(int32_t));
             } else {
                 init_tensor_uniform(t);
             }
@@ -16585,6 +16605,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
     // Qwen3.8-Flash-Next pooled indexer prefill.
     test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, 1024, 1, 1, GGML_TYPE_F32));
     test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, 1024, 1, 1, GGML_TYPE_Q4_0));
+    // mix: keys read through row indices (qwen4exp pooled indexer keys in the quantized cache): decode, MTP verification,
+    // a batch below and above the tile kernel threshold, several key types
+    for (ggml_type type_K : {GGML_TYPE_F16, GGML_TYPE_Q4_0, GGML_TYPE_Q5_1, GGML_TYPE_Q8_0}) {
+        for (int64_t nb : {1, 3, 7, 512}) {
+            test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, nb, 1, 1, type_K, 4*1088 + 5));
+        }
+    }
     // SWIGLU at a 27B-class FFN width, fused [gate|up] vs split operands
     // note: same bytes either way, so a backend that indexes them differently shows it here
     for (ggml_type type : {GGML_TYPE_F16, GGML_TYPE_F32, GGML_TYPE_BF16}) {

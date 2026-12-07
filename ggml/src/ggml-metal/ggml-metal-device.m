@@ -1853,6 +1853,9 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
             }
             return has_simdgroup_mm; // TODO: over-restricted for vec-kernels
         case GGML_OP_LIGHTNING_INDEXER:
+            if (op->src[4] != nullptr) { // mix: the rows variant (ggml_lightning_indexer_rows) is only implemented on CPU and CUDA/HIP
+                return false;
+            }
             if (op->src[0]->ne[0] != OP_LIGHTNING_INDEXER_DK) {
                 return false;
             }
