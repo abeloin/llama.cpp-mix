@@ -16531,6 +16531,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
         }
     }
 
+    // mix: keys read through row indices (ggml_lightning_indexer_rows): decode, MTP verification, a batch below and above
+    // the tile kernel threshold, several key types, k holding more rows than the indexer reads
+    for (ggml_type type_K : {GGML_TYPE_F16, GGML_TYPE_Q4_0, GGML_TYPE_Q5_1, GGML_TYPE_Q8_0}) {
+        for (int64_t nb : {1, 3, 7, 512}) {
+            test_cases.emplace_back(new test_lightning_indexer(128, 4, 1088, nb, 1, 1, type_K, 4*1088 + 5));
+        }
+    }
+
     // conv state of a recurrent layer: kernel sizes 2 to 15, one token and a few, one and several sequences,
     // more tokens than state columns, and shapes the fused path does not take
     for (int64_t n_state : {1, 3, 6, 14, 17}) {
