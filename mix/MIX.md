@@ -476,6 +476,18 @@
   quantifiés dans le noyau tile creux ; proposable à l'amont avec la couche
   rdna3 de lecture directe (texte du propriétaire).
 
+- mix: garde __trap autour de l'include hipCUB de l'ARGSORT (f2822bd44, code à
+  nous, argsort.cu, complément de la couche af678a5a8) : vendors/hip.h définit
+  __trap() en macro ; sous ROCm 10.3, hipCUB inclut libhipcxx, qui déclare sa
+  propre fonction __trap(), et la macro la réécrit (erreur de compilation).
+  push_macro / undef / pop_macro autour de l'include : sans effet sous 10.2.
+  Porte : build vert sous 10.2.0 et 10.3.0rc0 ; sous 10.2.0, textes glouton
+  identiques à ceux de mix-b13045-r1 (Qwen4, Inkling) ; arbre de code de la
+  fusion identique à f2822bd44. Le build sous 10.3 demande en plus
+  include/hipccl dans le chemin d'inclusion HIP (libhipcxx), hors de ce dépôt
+  pour l'instant. RETRAIT : avec la couche af678a5a8, ou si vendors/hip.h
+  cesse de définir __trap en macro.
+
 ## Conflits
 
 Néant en cours.
