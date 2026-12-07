@@ -25,8 +25,9 @@
   base) ; build recette prod vert. Porte de build (banc/gate-b13045.sh,
   2026-12-07, témoin prod mix-b13017-r5 = 48dd80a9) [bon] : test-backend-ops
   ROCm0 24080/24080 ; run-banc à ±0,4 % sur 5 préréglages, Qwen3.6 -1,7 %
-  (plages chevauchantes, dans le bruit) ; Qwen4 : texte glouton changé
-  (ggml-org/llama.cpp#33707), en échantillonnage de prod (ABBA, 16 reps) tg
+  (plages chevauchantes, dans le bruit) ; Qwen4 : texte glouton de la session
+  candidate de la porte différent, divergence ponctuelle (relancé sur le même
+  binaire : texte identique à mix-b13017-r5) ; en échantillonnage de prod (ABBA, 16 reps) tg
   +2,8 %, étapes par seconde +1,5 %, acceptation MTP 49,1 -> 50,4 % ; VRAM
   libre égale ; llama-bench, vision et fumée serveur normaux. Intégrée à
   mix/gfx1101 par avance rapide après accord du propriétaire le 2026-12-07 ;
