@@ -2,7 +2,11 @@
 
 #ifdef GGML_CUDA_USE_CUB_ARGSORT
 #    ifdef GGML_USE_HIP
+// vendors/hip.h maps __trap() to a macro; libhipcxx, which hipCUB pulls in since ROCm 10.3, declares its own __trap()
+#        pragma push_macro("__trap")
+#        undef __trap
 #        include <hipcub/hipcub.hpp>
+#        pragma pop_macro("__trap")
 namespace cub = hipcub;
 #    else
 #        include <cub/cub.cuh>
