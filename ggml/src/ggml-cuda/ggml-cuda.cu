@@ -637,6 +637,9 @@ struct ggml_cuda_pool_leg : public ggml_cuda_pool {
         CUDA_CHECK(err);
         *actual_size = look_ahead_size;
         pool_size += look_ahead_size;
+        // mix: memory outside the buffers counted by the graph allocator and --fit: every growth is logged
+        GGML_LOG_INFO("%s: legacy pool[%d] +%.2f MiB (request %.2f MiB), now %.2f MiB\n", __func__, device,
+                      look_ahead_size/1024.0/1024.0, size/1024.0/1024.0, pool_size/1024.0/1024.0);
 #ifdef DEBUG_CUDA_MALLOC
         GGML_LOG_INFO("%s[%d]: %d buffers, max_size = %u MB, pool_size = %u MB, requested %u MB\n", __func__, device, nnz,
                            (uint32_t)(max_size / 1024 / 1024), (uint32_t)(pool_size / 1024 / 1024), (uint32_t)(size / 1024 / 1024));
